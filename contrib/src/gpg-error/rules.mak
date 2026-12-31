@@ -48,8 +48,7 @@ GPGERROR_CONF := \
 	--disable-languages \
 	--disable-tests \
 	--disable-doc \
-	--enable-install-gpg-error-config \
-	--disable-threads
+	--enable-install-gpg-error-config
 
 .gpg-error: libgpg-error
 	$(RECONF)

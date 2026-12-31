@@ -36,6 +36,7 @@
 
 #include <vlc_access.h>
 #include <vlc_input_item.h>
+#include <vlc_meta.h>
 #include <vlc_network.h>
 #include <vlc_url.h>
 #include <vlc_keystore.h>
@@ -714,8 +715,32 @@ static int DirRead (stream_t *p_access, input_item_node_t *p_current_node)
         free( psz_uri );
 
         int i_type = LIBSSH2_SFTP_S_ISDIR( attrs.permissions ) ? ITEM_TYPE_DIRECTORY : ITEM_TYPE_FILE;
+        int i_children = p_current_node->i_children;
         i_ret = vlc_readdir_helper_additem( &rdh, psz_full_uri, NULL, psz_file,
                                             i_type, ITEM_NET );
+        if( i_ret == VLC_SUCCESS && i_type == ITEM_TYPE_FILE
+         && p_current_node->i_children == i_children + 1 )
+        {
+            bool b_size = (attrs.flags & LIBSSH2_SFTP_ATTR_SIZE) != 0;
+            bool b_mtime = (attrs.flags & LIBSSH2_SFTP_ATTR_ACMODTIME) != 0
+                        && attrs.mtime > 0 && attrs.mtime <= 253402300799ULL;
+            if( b_size || b_mtime )
+            {
+                char psz_meta[64];
+                if( b_size && b_mtime )
+                    snprintf( psz_meta, sizeof( psz_meta ), "%llu|%llu",
+                              (unsigned long long)attrs.filesize,
+                              (unsigned long long)attrs.mtime );
+                else if( b_size )
+                    snprintf( psz_meta, sizeof( psz_meta ), "%llu|",
+                              (unsigned long long)attrs.filesize );
+                else
+                    snprintf( psz_meta, sizeof( psz_meta ), "|%llu",
+                              (unsigned long long)attrs.mtime );
+                input_item_SetMeta( p_current_node->pp_children[i_children]->p_item,
+                                    vlc_meta_Description, psz_meta );
+            }
+        }
         free( psz_full_uri );
     }
 
